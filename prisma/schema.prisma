@@ -1,0 +1,334 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ALUMNI
+  ADMIN
+}
+
+enum UserStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum PostCategory {
+  KABAR
+  DISKUSI
+  BISNIS
+}
+
+enum JobType {
+  FULL_TIME
+  FREELANCE
+  REMOTE
+  MAGANG
+}
+
+enum DonationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+/// Jurusan dikelola admin agar bisa mengikuti perubahan nama dari sekolah.
+model Major {
+  id    String @id @default(cuid())
+  code  String @unique @db.VarChar(10)
+  name  String @unique @db.VarChar(120)
+  users User[]
+}
+
+model User {
+  id               String     @id @default(cuid())
+  name             String     @db.VarChar(100)
+  email            String     @unique
+  passwordHash     String
+  role             Role       @default(ALUMNI)
+  status           UserStatus @default(PENDING)
+  /// Keterangan dari pendaftar untuk membantu admin mengenali (NISN, wali kelas, dsb.)
+  verificationNote String?    @db.VarChar(500)
+  rejectReason     String?    @db.VarChar(500)
+  /// Dinaikkan saat kata sandi berubah atau akun diblokir, sehingga semua sesi lama gugur.
+  sessionVersion   Int        @default(0)
+
+  graduationYear Int
+  majorId        String
+  major          Major   @relation(fields: [majorId], references: [id])
+  photo          String?
+  jobTitle       String? @db.VarChar(100)
+  company        String? @db.VarChar(100)
+  industry       String? @db.VarChar(60)
+  city           String? @db.VarChar(80)
+  bio            String? @db.VarChar(500)
+  whatsapp       String? @db.VarChar(20)
+  showWhatsapp   Boolean @default(true)
+  linkedin       String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  posts             Post[]
+  comments          Comment[]
+  likes             Like[]
+  jobs              Job[]
+  events            Event[]
+  rsvps             EventRsvp[]
+  campaigns         Campaign[]
+  donations         Donation[]
+  verifiedDonations Donation[]           @relation("DonationVerifier")
+  conversations     ConversationMember[]
+  messages          Message[]
+  notifications     Notification[]       @relation("NotificationOwner")
+  caused            Notification[]       @relation("NotificationActor")
+  pushSubscriptions PushSubscription[]
+
+  @@index([status, name])
+  @@index([status, graduationYear])
+  @@index([status, city])
+  @@index([status, industry])
+}
+
+model Post {
+  id        String       @id @default(cuid())
+  authorId  String
+  author    User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  category  PostCategory @default(KABAR)
+  content   String       @db.Text
+  image     String?
+  hidden    Boolean      @default(false)
+  createdAt DateTime     @default(now())
+  likes     Like[]
+  comments  Comment[]
+
+  @@index([hidden, createdAt])
+  @@index([hidden, category, createdAt])
+}
+
+model Like {
+  postId    String
+  userId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([postId, userId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  postId    String
+  authorId  String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  content   String   @db.VarChar(1000)
+  createdAt DateTime @default(now())
+
+  @@index([postId, createdAt])
+}
+
+model Job {
+  id            String   @id @default(cuid())
+  posterId      String
+  poster        User     @relation(fields: [posterId], references: [id], onDelete: Cascade)
+  title         String   @db.VarChar(120)
+  company       String   @db.VarChar(120)
+  location      String   @db.VarChar(120)
+  type          JobType
+  salaryMin     Int?
+  salaryMax     Int?
+  description   String   @db.Text
+  applyUrl      String?  @db.VarChar(500)
+  applyWhatsapp String?  @db.VarChar(20)
+  isOpen        Boolean  @default(true)
+  hidden        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@index([hidden, isOpen, createdAt])
+}
+
+model Event {
+  id          String      @id @default(cuid())
+  createdById String
+  createdBy   User        @relation(fields: [createdById], references: [id])
+  title       String      @db.VarChar(150)
+  description String      @db.Text
+  cover       String?
+  startsAt    DateTime
+  endsAt      DateTime?
+  location    String      @db.VarChar(200)
+  onlineUrl   String?     @db.VarChar(500)
+  quota       Int?
+  createdAt   DateTime    @default(now())
+  rsvps       EventRsvp[]
+
+  @@index([startsAt])
+}
+
+model EventRsvp {
+  eventId   String
+  userId    String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([eventId, userId])
+}
+
+/// Dana terkumpul selalu dihitung dari donasi VERIFIED, tidak disimpan terpisah.
+model Campaign {
+  id            String     @id @default(cuid())
+  createdById   String
+  createdBy     User       @relation(fields: [createdById], references: [id])
+  title         String     @db.VarChar(150)
+  description   String     @db.Text
+  cover         String?
+  target        Int
+  bankName      String     @db.VarChar(60)
+  accountNumber String     @db.VarChar(40)
+  accountHolder String     @db.VarChar(100)
+  deadline      DateTime?
+  isOpen        Boolean    @default(true)
+  createdAt     DateTime   @default(now())
+  donations     Donation[]
+
+  @@index([isOpen, createdAt])
+}
+
+model Donation {
+  id           String         @id @default(cuid())
+  campaignId   String
+  userId       String
+  campaign     Campaign       @relation(fields: [campaignId], references: [id])
+  user         User           @relation(fields: [userId], references: [id])
+  amount       Int
+  proof        String
+  message      String?        @db.VarChar(300)
+  isAnonymous  Boolean        @default(false)
+  status       DonationStatus @default(PENDING)
+  rejectReason String?        @db.VarChar(300)
+  verifiedById String?
+  verifiedBy   User?          @relation("DonationVerifier", fields: [verifiedById], references: [id])
+  verifiedAt   DateTime?
+  createdAt    DateTime       @default(now())
+
+  @@index([campaignId, status])
+  @@index([status, createdAt])
+  @@index([proof])
+}
+
+/// Satu baris saja (id = 1): tema dan tampilan halaman masuk yang diatur admin.
+model SiteSetting {
+  id          Int      @id @default(1)
+  theme       String   @default("bengkel") @db.VarChar(20)
+  loginLayout String   @default("badge") @db.VarChar(20)
+  loginTitle  String   @db.VarChar(120)
+  loginText   String?  @db.VarChar(300)
+  loginNotice String?  @db.VarChar(300)
+  loginImage  String?
+  logo        String?
+  updatedAt   DateTime @updatedAt
+}
+
+model Conversation {
+  id            String               @id @default(cuid())
+  isGroup       Boolean              @default(false)
+  name          String?              @db.VarChar(80)
+  photo         String?
+  /// "idA:idB" terurut; menjamin hanya ada satu chat pribadi untuk tiap pasangan.
+  directKey     String?              @unique
+  lastMessageAt DateTime             @default(now())
+  createdAt     DateTime             @default(now())
+  members       ConversationMember[]
+  messages      Message[]
+}
+
+model ConversationMember {
+  conversationId String
+  userId         String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isAdmin        Boolean      @default(false)
+  /// Pesan tetap masuk, tetapi HP tidak berbunyi.
+  muted          Boolean      @default(false)
+  /// Anggota grup hanya melihat pesan sejak bergabung.
+  joinedAt       DateTime     @default(now())
+  lastReadAt     DateTime     @default(now())
+
+  @@id([conversationId, userId])
+  @@index([userId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  content        String       @db.Text
+  image          String?
+  /// Keterangan otomatis seperti "Budi keluar dari grup".
+  isSystem       Boolean      @default(false)
+  deletedAt      DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([image])
+}
+
+enum NotificationType {
+  KOMENTAR
+  SUKA
+  GRUP
+  EVENT
+  DONASI
+  AKUN
+  ADMIN
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation("NotificationOwner", fields: [userId], references: [id], onDelete: Cascade)
+  actorId   String?
+  actor     User?            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  text      String           @db.VarChar(300)
+  href      String           @db.VarChar(190)
+  /// Mencegah notifikasi berulang, misalnya suka yang ditekan bolak-balik.
+  dedupeKey String?          @unique
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@index([href])
+}
+
+/// Satu baris per browser atau HP. id = SHA-256 dari endpoint.
+model PushSubscription {
+  id       String   @id @db.VarChar(64)
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint String   @db.Text
+  p256dh   String   @db.VarChar(200)
+  auth     String   @db.VarChar(100)
+  /// Diperbarui tiap aplikasi dibuka; perangkat yang lama tidak dipakai berhenti dikirimi.
+  seenAt   DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// Kunci VAPID, dibuat otomatis sekali saat pertama dipakai.
+model PushKey {
+  id         Int    @id @default(1)
+  publicKey  String @db.VarChar(120)
+  privateKey String @db.VarChar(80)
+}

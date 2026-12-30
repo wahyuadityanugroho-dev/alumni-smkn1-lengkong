@@ -1,0 +1,22 @@
+{
+  "name": "Alumni SMKN 1 Lengkong",
+  "short_name": "Alumni SMKN 1",
+  "description": "Jejaring alumni SMKN 1 Lengkong",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "id",
+  "background_color": "#1d4f91",
+  "theme_color": "#1d4f91",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Direktori alumni", "url": "/direktori" },
+    { "name": "Lowongan kerja", "url": "/lowongan" }
+  ]
+}

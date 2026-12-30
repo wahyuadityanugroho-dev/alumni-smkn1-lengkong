@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.env
+uploads/
+public/sw.js
+public/sw.js.map
+public/swe-worker-*.js
+*.tsbuildinfo
+next-env.d.ts
+.devdb/
+.env.*
+!.env.example
+.claude/
+*.log
