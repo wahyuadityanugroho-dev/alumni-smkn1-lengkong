@@ -1,5 +1,5 @@
 -- AlterTable
-ALTER TABLE `conversationmember` ADD COLUMN `muted` BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE `ConversationMember` ADD COLUMN `muted` BOOLEAN NOT NULL DEFAULT false;
 
 -- CreateTable
 CREATE TABLE `Notification` (
